@@ -91,4 +91,34 @@ for (const [height, rows, automatic, vertical] of [[160, 1, false, true], [240, 
     }
   }
 }
-console.log('Preview language, look, tile orientation and the largest board: ok');
+// Starting screens keep their logo, status and spinner on the glass, before any tiles arrive.
+for (const [width, height, dpi, columns, rows] of [[640, 180, 143, 4, 1], [640, 180, 170, 4, 1], [320, 240, 143, 3, 2]]) {
+  for (const language of ['en', 'de', 'fr']) {
+    const m = await createModule({ wasmBinary });
+    assert.equal(m._preview_init(width, height, dpi, columns, rows), 1);
+    m.ccall('preview_language', 'number', ['string'], [language]);
+    for (const ms of [1000, 34000]) {
+      m._preview_time(ms, 1789401840, 7200);
+      m._preview_render();
+      const { objects } = JSON.parse(m.ccall('preview_layout', 'string', [], []));
+      const wordmark = objects.find(o => o.text === 'tessera');
+      const brand = objects.find(o => o.id === wordmark?.parent);
+      assert.ok(brand, 'the Tessera lockup is visible');
+      const column = objects.filter(o => o.parent === brand.parent && o.id !== brand.id &&
+        (o.type === 'object' || (o.type === 'label' && o.text && !o.text.startsWith('v'))));
+      assert.ok(column.length >= 3, 'the loading message, network facts and spinner are visible');
+      for (const box of [brand, ...column]) {
+        assert.ok(box.x1 >= 0 && box.y1 >= 0 && box.x2 < width && box.y2 < height,
+          `${width}x${height}, ${language}: ${box.text ?? box.type} stays on the glass`);
+      }
+      if (rows === 1) {
+        assert.ok(column.every(o => o.x1 > brand.x2), 'status and spinner are to the right of the logo');
+        const left = brand.x1, right = Math.max(...column.map(o => o.x2));
+        assert.ok(Math.abs(left + right - (width - 1)) <= 2, 'the whole group is horizontally centered');
+      } else {
+        assert.ok(column.every(o => o.y1 > brand.y2), 'multi-row screens keep the vertical stack');
+      }
+    }
+  }
+}
+console.log('Preview language, look, tile orientation, loading layout and the largest board: ok');

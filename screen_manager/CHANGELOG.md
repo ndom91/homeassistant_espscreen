@@ -1,5 +1,7 @@
 ## Unreleased
 
+- **The loading screen fits a one-row display.** The Tessera logo sits beside the loading message and spinner, keeping the group centered without a tall stack running off the glass.
+
 - **Pick Volume down and Volume up icons for tiles.** Both are in the Media and music group and use icons already on the screen.
 
 - **Choose the icon and text layout for a tile.** Plain single-cell entity and Go to page tiles can keep the automatic layout, put the icon beside the text, or put it above the name and second line. The screen must support the new option.

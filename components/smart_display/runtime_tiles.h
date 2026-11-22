@@ -2693,7 +2693,9 @@ inline void boot_status(lv_obj_t *page, const char *text, bool waiting = true, b
                         const std::string &qr = std::string(), const std::vector<std::string> &steps = {}) {
   const int width = lv_display_get_horizontal_resolution(lv_obj_get_display(page));
   const bool large = ui::large();
-  const int ring = ui::px(large ? 48 : 32), gap = ui::px(large ? 24 : 16), text_width = width - 2 * lv_obj_get_style_x(room_label, LV_PART_MAIN);
+  int ring = ui::px(large ? 48 : 32);
+  const int gap = ui::px(large ? 24 : 16);
+  int text_width = width - 2 * lv_obj_get_style_x(room_label, LV_PART_MAIN);
   const int line_gap = ui::px(large ? 8 : 4);
   const lv_font_t *font = watch_font ? watch_font : lv_obj_get_style_text_font(room_label, LV_PART_MAIN);
   const lv_font_t *note_font = small_font ? small_font : font;
@@ -2754,6 +2756,23 @@ inline void boot_status(lv_obj_t *page, const char *text, bool waiting = true, b
   if (hint != lv_label_get_text(boot_hint)) lv_label_set_text(boot_hint, hint.c_str());
   set_hidden(boot_facts, facts.empty());
   set_hidden(boot_hint, hint.empty());
+  // A one-row grid has room beside the lockup rather than above and below it. Keep the status column only as wide
+  // as its words need, so the lockup and column together, including the spinner, stand in the middle of the glass.
+  const int brand_width = boot_brand ? (int) lv_obj_get_style_width(boot_brand, LV_PART_MAIN) : 0;
+  const int column_width = text_width - brand_width - 2 * gap;
+  const bool horizontal = grid.rows == 1 && boot_brand && steps.empty() && qr.empty() && column_width >= 2 * ring;
+  const int status_gap = horizontal ? line_gap : gap;
+  if (horizontal) {
+    int widest = ring;
+    for (const auto &line : {std::pair<const char *, const lv_font_t *>{text, font},
+                             {facts.c_str(), note_font}, {hint.c_str(), note_font}}) {
+      lv_point_t size;
+      lv_text_get_size(&size, line.first, line.second, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      widest = std::max(widest, (int) size.x);
+    }
+    text_width = std::min(column_width, widest);
+  }
+  for (auto *label : {boot_text, boot_facts, boot_hint}) lv_obj_set_width(label, text_width);
   // The lockup, the text and the spinner as one block in the middle of the page, the lockup a wider step away: it
   // names the screen, the text and the spinner say what it waits for. The facts sit close under the text they belong
   // to, the hint a step further.
@@ -2788,7 +2807,12 @@ inline void boot_status(lv_obj_t *page, const char *text, bool waiting = true, b
   if (lv_obj_get_style_text_font(boot_text, LV_PART_MAIN) != title_font) lv_obj_set_style_text_font(boot_text, title_font, 0);
   const int text_h = height(text, title_font);
   const int facts_h = facts.empty() ? 0 : line_gap + height(facts.c_str(), note_font);
-  const int hint_h = hint.empty() ? 0 : gap + height(hint.c_str(), note_font);
+  const int hint_h = hint.empty() ? 0 : status_gap + height(hint.c_str(), note_font);
+  if (horizontal) {
+    const int glass_h = lv_display_get_vertical_resolution(lv_obj_get_display(page));
+    ring = std::min(ring, std::max(ui::px(16), glass_h - 2 * line_gap - text_h - facts_h - hint_h - status_gap));
+  }
+  if (boot_spinner) lv_obj_set_size(boot_spinner, ring, ring);
   int brand = boot_brand ? (int) lv_obj_get_style_height(boot_brand, LV_PART_MAIN) : 0, brand_gap = boot_brand ? 2 * gap : 0;
   int qr_h = 0;
 #if LV_USE_QRCODE
@@ -2826,25 +2850,29 @@ inline void boot_status(lv_obj_t *page, const char *text, bool waiting = true, b
   shown_font = steps_font;
   const int steps_h = boot_steps ? 2 * gap + (int) lv_obj_get_style_height(boot_steps, LV_PART_MAIN) : 0;
   if (boot_steps && !lockup_shown && boot_brand) { set_hidden(boot_brand, true); brand = brand_gap = 0; }
-  const int block = brand + brand_gap + text_h + facts_h + hint_h + qr_h + steps_h + (waiting ? gap + ring : 0);
+  const int block = (horizontal ? 0 : brand + brand_gap) + text_h + facts_h + hint_h + qr_h + steps_h + (waiting ? status_gap + ring : 0);
+  const int column_x = horizontal ? (brand_width + 2 * gap) / 2 : 0;
   int top = -block / 2;
-  if (boot_brand && brand) { lv_obj_align(boot_brand, LV_ALIGN_CENTER, 0, top + brand / 2); top += brand + brand_gap; }
-  lv_obj_align(boot_text, LV_ALIGN_CENTER, 0, top + text_h / 2);
+  if (boot_brand && brand) {
+    if (horizontal) lv_obj_align(boot_brand, LV_ALIGN_CENTER, -(text_width + 2 * gap) / 2, 0);
+    else { lv_obj_align(boot_brand, LV_ALIGN_CENTER, 0, top + brand / 2); top += brand + brand_gap; }
+  }
+  lv_obj_align(boot_text, LV_ALIGN_CENTER, column_x, top + text_h / 2);
   top += text_h;
-  if (facts_h) { lv_obj_align(boot_facts, LV_ALIGN_CENTER, 0, top + line_gap + (facts_h - line_gap) / 2); top += facts_h; }
-  if (hint_h) { lv_obj_align(boot_hint, LV_ALIGN_CENTER, 0, top + gap + (hint_h - gap) / 2); top += hint_h; }
+  if (facts_h) { lv_obj_align(boot_facts, LV_ALIGN_CENTER, column_x, top + line_gap + (facts_h - line_gap) / 2); top += facts_h; }
+  if (hint_h) { lv_obj_align(boot_hint, LV_ALIGN_CENTER, column_x, top + status_gap + (hint_h - status_gap) / 2); top += hint_h; }
 #if LV_USE_QRCODE
   if (qr_h && boot_qr) { lv_obj_align(boot_qr, LV_ALIGN_CENTER, 0, top + gap + (qr_h - gap) / 2); top += qr_h; }
 #endif
   if (steps_h) { lv_obj_align(boot_steps, LV_ALIGN_CENTER, 0, top + 2 * gap + (steps_h - 2 * gap) / 2); top += steps_h; }
-  top += gap;
-  if (boot_spinner) lv_obj_align(boot_spinner, LV_ALIGN_CENTER, 0, top + ring / 2);
+  top += status_gap;
+  if (boot_spinner) lv_obj_align(boot_spinner, LV_ALIGN_CENTER, column_x, top + ring / 2);
   // The version under the block, where the block leaves it room (firmware 0.45.0): a long hint with its spinner on
   // the smallest glass reached into it.
   if (boot_version) {
     const int height = lv_display_get_vertical_resolution(lv_obj_get_display(page));
     const int foot = 2 * ui::px(large ? 16 : 8) + lv_font_get_line_height(small_font ? small_font : font) + gap;
-    set_hidden(boot_version, block / 2 > height / 2 - foot);
+    set_hidden(boot_version, (horizontal ? std::max(block, brand) : block) / 2 > height / 2 - foot);
   }
 }
 // A connection that left before it said who it was (firmware 0.38.0, ESPHome's api on_client_disconnected): every

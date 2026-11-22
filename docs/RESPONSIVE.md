@@ -33,6 +33,12 @@ A board states no size that follows from its canvas. The tile area, the cells, t
 opens the settings, the crosses of the touch test and the alert card are all measured at boot from the canvas
 LVGL hands the screen, which is why one firmware serves a board either way round.
 
+On a one-row grid, ordinary loading messages put the Tessera lockup beside the status and spinner, with the whole
+group centered on the glass. Text wraps within the remaining width, and the spinner shrinks when a delayed hint
+needs more height. QR codes, first-tile instructions and grids
+with more rows keep the vertical layout. `web/wasm/test_look.mjs` checks the positions and visible bounds
+on a 640 x 180 canvas and the vertical layout on a 320 x 240 canvas.
+
 `tools/propose_grid.py` proposes the grid from the resolution and the diagonal: as many cells as hold a
 standard tile of about 33 × 16 mm, never smaller than 30 × 12 mm. `tools/new_board.py` writes a board file
 for a new panel from the nearest real board; its sizes come from the look (docs/ADDING_A_BOARD.md).
