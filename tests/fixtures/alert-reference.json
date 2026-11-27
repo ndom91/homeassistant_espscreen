@@ -323,14 +323,6 @@
    "cp": "F040E"
   },
   {
-   "name": "volume-plus",
-   "cp": "F075D"
-  },
-  {
-   "name": "volume-minus",
-   "cp": "F075E"
-  },
-  {
    "name": "volume-mute",
    "cp": "F075F"
   },
