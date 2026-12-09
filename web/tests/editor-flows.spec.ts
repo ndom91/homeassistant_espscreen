@@ -35,6 +35,29 @@ beforeEach(() => {
 });
 
 describe("the editor", () => {
+  it("sends the written template when saving a Template tile", async () => {
+    await addTile("screen.text");
+    const tile = doc.layout!.tiles.find((item) => item.entity === "screen.text")!;
+    const template = "# Washing machine\n\n{{ states('sensor.washer_phase') }}";
+    setTileOption(tile, "template", template);
+
+    const fetch = vi.fn(async (_url: string, options?: RequestInit) => {
+      const inventory = useInventoryStore().inventory;
+      if (options?.method !== "PUT") return new Response(JSON.stringify(inventory));
+      const { layout } = JSON.parse(String(options.body));
+      const document = { ...inventory.screens[0].page_document, layout, revision: "saved" };
+      return new Response(JSON.stringify({ saved: true, document }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    await doc.save();
+
+    const request = fetch.mock.calls.find(([, options]) => options?.method === "PUT")![1]!;
+    expect(JSON.parse(String(request.body)).layout.pages[0].tiles).toContainEqual(expect.objectContaining({
+      content: { kind: "builtin", name: "text" },
+      appearance: expect.objectContaining({ textTemplate: template }),
+    }));
+  });
+
   it("keeps moving a tile with the arrow keys: the focus follows the tile, not the cell", async () => {
     const host = mount(defineComponent({ setup: () => () => h("div", { class: "pages" }, [h(DevicePage, { page: 0, entries: liveEntries(), pages: 1, moving: null })]) }), { attachTo: document.body });
     const a = () => doc.layout!.tiles.find((t) => t.name === "A")!;

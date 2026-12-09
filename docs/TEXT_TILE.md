@@ -15,6 +15,7 @@ ILI9342 and the Hosyond 4-inch (4 MB) do not, and their firmware does not change
 
 Add **Template** from the screen's own cards in the library, pick the tile, and write in its **Template** field. Two things
 mix in it: Home Assistant's template language for what changes, and a little markup for how it looks.
+**Save & send** keeps the template with the tile, including its line breaks.
 
 ### What changes: Home Assistant's templates
 
